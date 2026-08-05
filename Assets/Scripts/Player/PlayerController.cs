@@ -1,0 +1,332 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+using System;
+
+[RequireComponent(typeof(Rigidbody2D))]
+public class PlayerController : MonoBehaviour
+{
+    public static PlayerController Instance { get; private set; }
+
+    public enum HPState { Normal, LimbLoss, Skull }
+    
+    [Header("Health Settings")]
+    public HPState CurrentState = HPState.Normal;
+    public event Action<HPState> OnStateChanged;
+
+    [Header("Movement Settings")]
+    public float baseWalkSpeed = 3f;
+    public float baseRunSpeed = 6f;
+
+    [Header("Interaction Settings")]
+    public float interactionRange = 1.5f;
+    [Tooltip("จุดศูนย์กลางของการหาของที่ Interact ได้ (ถ้าไม่ใส่จะใช้ตำแหน่งของ Player)")]
+    public Transform interactionPoint;
+    [Tooltip("Layer ของวัตถุที่สามารถ Interact ได้")]
+    public LayerMask interactableLayer;
+
+    [Header("Visual Settings")]
+    [Tooltip("ภาพตอนร่างกายปกติ")]
+    public Sprite normalSprite;
+    [Tooltip("ภาพตอนเสียอวัยวะ")]
+    public Sprite limbLossSprite;
+    [Tooltip("ภาพตอนเหลือแต่หัว")]
+    public Sprite skullSprite;
+
+    public bool IsHiding { get; private set; }
+
+    private Rigidbody2D _rb2D;
+    private SpriteRenderer _spriteRenderer;
+    private Collider2D _collider;
+
+    private void Awake()
+    {
+        if (Instance != null && Instance != this)
+        {
+            Destroy(gameObject);
+            return;
+        }
+        Instance = this;
+        DontDestroyOnLoad(gameObject);
+
+        _rb2D = GetComponent<Rigidbody2D>();
+        _spriteRenderer = GetComponentInChildren<SpriteRenderer>();
+        _collider = GetComponent<Collider2D>();
+        
+        // ล็อคการหมุนของตัวละครไม่ให้ล้ม
+        _rb2D.freezeRotation = true;
+    }
+
+    private void Start()
+    {
+        // อัปเดตภาพครั้งแรกตอนเริ่มเกม
+        UpdateSprite();
+    }
+
+    private void Update()
+    {
+        if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameManager.GameState.Playing) 
+            return;
+
+        // เช็คว่ามีของที่ Interact ได้อยู่ใกล้ๆ ไหม เพื่อแสดง UI
+        CheckInteractableInRange();
+
+        // นำ !IsHiding ออก เพื่อให้ผู้เล่นสามารถกด E เพื่อออกจากการซ่อนได้
+        if (Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
+        {
+            TryInteract();
+        }
+    }
+
+    private void FixedUpdate()
+    {
+        if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameManager.GameState.Playing) 
+        {
+            _rb2D.linearVelocity = new Vector2(0, _rb2D.linearVelocity.y);
+            return;
+        }
+
+        if (IsHiding)
+        {
+            _rb2D.linearVelocity = new Vector2(0, _rb2D.linearVelocity.y);
+            return;
+        }
+
+        HandleMovement();
+    }
+
+    private void HandleMovement()
+    {
+        // รับค่าจาก A, D หรือ ลูกศรซ้ายขวา สำหรับการเดินแบบ 2D Side-scroller (ใช้ New Input System)
+        float moveX = 0f;
+        bool isRunning = false;
+        if (Keyboard.current != null)
+        {
+            if (Keyboard.current.dKey.isPressed || Keyboard.current.rightArrowKey.isPressed) moveX += 1f;
+            if (Keyboard.current.aKey.isPressed || Keyboard.current.leftArrowKey.isPressed) moveX -= 1f;
+            
+            isRunning = Keyboard.current.leftShiftKey.isPressed;
+        }
+        
+        // หันหน้าตัวละครตามทิศทางที่เดิน
+        if (moveX != 0)
+        {
+            Vector3 scale = transform.localScale;
+            scale.x = Mathf.Abs(scale.x) * (moveX > 0 ? 1 : -1);
+            transform.localScale = scale;
+        }
+
+        float speedMultiplier = 1f;
+        switch (CurrentState)
+        {
+            case HPState.Normal:
+                speedMultiplier = 1.0f;
+                break;
+            case HPState.LimbLoss:
+                speedMultiplier = 1.2f;
+                break;
+            case HPState.Skull:
+                speedMultiplier = 1.5f;
+                break;
+        }
+
+        float currentSpeed = (isRunning ? baseRunSpeed : baseWalkSpeed) * speedMultiplier;
+        
+        // เคลื่อนที่เฉพาะแกน X ส่วนแกน Y ปล่อยให้เป็นเรื่องของ Gravity
+        _rb2D.linearVelocity = new Vector2(moveX * currentSpeed, _rb2D.linearVelocity.y);
+    }
+
+    // --- Health Methods ---
+    public void SetFacingDirection(bool faceRight)
+    {
+        Vector3 scale = transform.localScale;
+        scale.x = Mathf.Abs(scale.x) * (faceRight ? 1 : -1);
+        transform.localScale = scale;
+    }
+
+    public void TakeDamage()
+    {
+        if (CurrentState == HPState.Normal)
+        {
+            ChangeState(HPState.LimbLoss);
+            DropBodyPart();
+        }
+        else if (CurrentState == HPState.LimbLoss)
+        {
+            ChangeState(HPState.Skull);
+            DropBodyPart();
+        }
+        else if (CurrentState == HPState.Skull)
+        {
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.ChangeState(GameManager.GameState.GameOver);
+            }
+        }
+    }
+
+    public void RestoreState(HPState newState)
+    {
+        if (newState < CurrentState)
+        {
+            ChangeState(newState);
+        }
+    }
+
+    private void ChangeState(HPState newState)
+    {
+        CurrentState = newState;
+        UpdateSprite(); // อัปเดตภาพทันทีที่สถานะเปลี่ยน
+        OnStateChanged?.Invoke(CurrentState);
+        Debug.Log($"[PlayerController] State changed to: {CurrentState}");
+    }
+
+    private void UpdateSprite()
+    {
+        if (_spriteRenderer == null) return;
+
+        switch (CurrentState)
+        {
+            case HPState.Normal:
+                if (normalSprite != null) _spriteRenderer.sprite = normalSprite;
+                break;
+            case HPState.LimbLoss:
+                if (limbLossSprite != null) _spriteRenderer.sprite = limbLossSprite;
+                break;
+            case HPState.Skull:
+                if (skullSprite != null) _spriteRenderer.sprite = skullSprite;
+                break;
+        }
+    }
+
+    private void DropBodyPart()
+    {
+        Debug.Log("[PlayerController] Dropped a body part at current location.");
+    }
+
+    // --- Restoration Methods ---
+    public void PickUpBodyPart()
+    {
+        if (CurrentState == HPState.Skull)
+        {
+            RestoreState(HPState.LimbLoss);
+        }
+        else if (CurrentState == HPState.LimbLoss)
+        {
+            RestoreState(HPState.Normal);
+        }
+        Debug.Log("[PlayerController] Picked up body part.");
+    }
+
+    public void UseHealingItem()
+    {
+        PickUpBodyPart(); // Restores one state up
+        Debug.Log("[PlayerController] Used a healing item.");
+    }
+
+    public void HealFully()
+    {
+        RestoreState(HPState.Normal);
+        Debug.Log("[PlayerController] Fully healed at save point.");
+    }
+
+    // --- Interaction Methods ---
+    private IInteractable _currentInteractable;
+
+    private void CheckInteractableInRange()
+    {
+        if (IsHiding)
+        {
+            if (_currentInteractable != null)
+            {
+                _currentInteractable.ShowIndicator(false);
+                _currentInteractable = null;
+            }
+            return;
+        }
+
+        Vector2 checkPosition = interactionPoint != null ? interactionPoint.position : transform.position;
+        Collider2D hit = Physics2D.OverlapCircle(checkPosition, interactionRange, interactableLayer);
+        
+        if (hit != null)
+        {
+            IInteractable interactable = hit.GetComponent<IInteractable>();
+            
+            // ปิด Indicator ของอันเก่าถ้าเป้าหมายเปลี่ยน
+            if (_currentInteractable != null && _currentInteractable != interactable)
+            {
+                _currentInteractable.ShowIndicator(false);
+            }
+            _currentInteractable = interactable;
+
+            if (interactable != null)
+            {
+                // สั่งให้โชว์ไอคอนที่ตัว Object นอกเหนือจาก UI
+                interactable.ShowIndicator(true);
+            }
+        }
+        else
+        {
+            if (_currentInteractable != null)
+            {
+                _currentInteractable.ShowIndicator(false);
+                _currentInteractable = null;
+            }
+        }
+    }
+
+    // --- Interaction Methods ---
+    private void TryInteract()
+    {
+        Vector2 checkPosition = interactionPoint != null ? interactionPoint.position : transform.position;
+        
+        // ใช้ Physics2D สร้างวงกลมเพื่อตรวจจับวัตถุ 2D ในระยะ
+        Collider2D hit = Physics2D.OverlapCircle(checkPosition, interactionRange, interactableLayer);
+        
+        if (hit != null)
+        {
+            // เช็กก่อนว่าเป็นของที่เก็บได้ (Pickup) หรือไม่
+            IPickupable pickupable = hit.GetComponent<IPickupable>();
+            if (pickupable != null)
+            {
+                pickupable.Pickup(this.gameObject);
+                return; // เก็บของแล้วจบการทำงานเลย
+            }
+
+            // ถ้าไม่ใช่ของที่เก็บได้ ให้เช็กว่าเป็นของที่ Interact ได้ (เช่น พูดคุย, ซ่อนตัว) หรือไม่
+            IInteractable interactable = hit.GetComponent<IInteractable>();
+            if (interactable != null)
+            {
+                interactable.Interact(this.gameObject);
+            }
+        }
+    }
+
+    private void OnDrawGizmosSelected()
+    {
+        Vector2 checkPosition = interactionPoint != null ? interactionPoint.position : transform.position;
+        Gizmos.color = Color.yellow;
+        Gizmos.DrawWireSphere(checkPosition, interactionRange);
+    }
+
+    // --- Stealth Methods ---
+    public void SetHidingState(bool hiding, HideableObject.HideType type)
+    {
+        IsHiding = hiding;
+        if (hiding)
+        {
+            Debug.Log($"[PlayerController] Player is now hiding. Type: {type}");
+            // ปิดการแสดงผล
+            if (_spriteRenderer != null) _spriteRenderer.enabled = false;
+            // ปิดการชน
+            if (_collider != null) _collider.enabled = false;
+        }
+        else
+        {
+            Debug.Log("[PlayerController] Player stopped hiding.");
+            // เปิดการแสดงผลกลับมา
+            if (_spriteRenderer != null) _spriteRenderer.enabled = true;
+            // เปิดการชนกลับมา
+            if (_collider != null) _collider.enabled = true;
+        }
+    }
+}
