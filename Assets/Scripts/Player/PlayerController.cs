@@ -81,13 +81,13 @@ public class PlayerController : MonoBehaviour
     {
         if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameManager.GameState.Playing) 
         {
-            _rb2D.linearVelocity = new Vector2(0, _rb2D.linearVelocity.y);
+            _rb2D.linearVelocity = Vector2.zero;
             return;
         }
 
         if (IsHiding)
         {
-            _rb2D.linearVelocity = new Vector2(0, _rb2D.linearVelocity.y);
+            _rb2D.linearVelocity = Vector2.zero;
             return;
         }
 
@@ -96,18 +96,21 @@ public class PlayerController : MonoBehaviour
 
     private void HandleMovement()
     {
-        // รับค่าจาก A, D หรือ ลูกศรซ้ายขวา สำหรับการเดินแบบ 2D Side-scroller (ใช้ New Input System)
+        // รับค่าจาก W, A, S, D หรือ ลูกศร สำหรับการเดินแบบ 8 ทิศทาง (ใช้ New Input System)
         float moveX = 0f;
+        float moveY = 0f;
         bool isRunning = false;
         if (Keyboard.current != null)
         {
             if (Keyboard.current.dKey.isPressed || Keyboard.current.rightArrowKey.isPressed) moveX += 1f;
             if (Keyboard.current.aKey.isPressed || Keyboard.current.leftArrowKey.isPressed) moveX -= 1f;
+            if (Keyboard.current.wKey.isPressed || Keyboard.current.upArrowKey.isPressed) moveY += 1f;
+            if (Keyboard.current.sKey.isPressed || Keyboard.current.downArrowKey.isPressed) moveY -= 1f;
             
             isRunning = Keyboard.current.leftShiftKey.isPressed;
         }
         
-        // หันหน้าตัวละครตามทิศทางที่เดิน
+        // หันหน้าตัวละครตามทิศทางที่เดิน (เฉพาะแกน X)
         if (moveX != 0)
         {
             Vector3 scale = transform.localScale;
@@ -131,8 +134,9 @@ public class PlayerController : MonoBehaviour
 
         float currentSpeed = (isRunning ? baseRunSpeed : baseWalkSpeed) * speedMultiplier;
         
-        // เคลื่อนที่เฉพาะแกน X ส่วนแกน Y ปล่อยให้เป็นเรื่องของ Gravity
-        _rb2D.linearVelocity = new Vector2(moveX * currentSpeed, _rb2D.linearVelocity.y);
+        // Normalize เพื่อไม่ให้การเดินทแยงมุมเร็วเกินไป
+        Vector2 moveDir = new Vector2(moveX, moveY).normalized;
+        _rb2D.linearVelocity = moveDir * currentSpeed;
     }
 
     // --- Health Methods ---

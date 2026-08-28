@@ -16,8 +16,12 @@ public class CameraFollow2D : MonoBehaviour
 
     [Header("Camera Bounds Settings")]
     public bool useBounds = false;
+    [Tooltip("ใส่ Collider2D ที่เป็นขอบเขตของฉาก (ถ้ามีจะคำนวณ min/max อัตโนมัติ)")]
+    public Collider2D boundsCollider;
     public Vector2 minBounds;
     public Vector2 maxBounds;
+    
+    private Camera _cam;
 
     private float _currentLookAheadX;
     private float _targetLookAheadX;
@@ -28,9 +32,39 @@ public class CameraFollow2D : MonoBehaviour
 
     private void Start()
     {
+        _cam = GetComponent<Camera>();
+        
         if (target == null && PlayerController.Instance != null)
         {
             target = PlayerController.Instance.transform;
+        }
+
+        UpdateBounds();
+    }
+
+    public void UpdateBounds()
+    {
+        if (boundsCollider != null && _cam != null)
+        {
+            float cameraHeight = _cam.orthographicSize;
+            float cameraWidth = cameraHeight * _cam.aspect;
+
+            Bounds bounds = boundsCollider.bounds;
+            
+            minBounds = new Vector2(bounds.min.x + cameraWidth, bounds.min.y + cameraHeight);
+            maxBounds = new Vector2(bounds.max.x - cameraWidth, bounds.max.y - cameraHeight);
+            
+            // กรณีที่ขนาดของฉากเล็กกว่าขนาดกล้อง ให้กล้องอยู่ตรงกลาง
+            if (minBounds.x > maxBounds.x)
+            {
+                minBounds.x = bounds.center.x;
+                maxBounds.x = bounds.center.x;
+            }
+            if (minBounds.y > maxBounds.y)
+            {
+                minBounds.y = bounds.center.y;
+                maxBounds.y = bounds.center.y;
+            }
         }
     }
 
