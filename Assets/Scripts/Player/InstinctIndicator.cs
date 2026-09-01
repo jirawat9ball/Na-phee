@@ -9,8 +9,15 @@ public class InstinctIndicator : MonoBehaviour
     public Color closeColor = Color.yellow; // within 1 scene
     public Color veryCloseColor = Color.red; // very close / same room
 
+    [Header("Detection Settings")]
+    public float closeDistance = 15f; // ระยะที่จะเริ่มเป็นสีเหลือง
+    public float veryCloseDistance = 7f; // ระยะที่จะเริ่มเป็นสีแดง
+    public float checkInterval = 0.25f; // ตรวจสอบทุกๆ 0.25 วินาที (เพื่อไม่ให้กินสเปค)
+
     [Tooltip("ใส่ SpriteRenderer ของ Player ตรงนี้เพื่อเปลี่ยนสีตัวละคร")]
     public SpriteRenderer playerSprite;
+
+    private float _timer = 0f;
 
     private void Awake()
     {
@@ -21,6 +28,56 @@ public class InstinctIndicator : MonoBehaviour
         
         // ตั้งสีเริ่มต้นให้เป็นตอนที่ปลอดภัย
         UpdateDangerLevel(DangerLevel.Safe);
+    }
+
+    private void Update()
+    {
+        _timer += Time.deltaTime;
+        if (_timer >= checkInterval)
+        {
+            _timer = 0f;
+            CheckEnemiesDistance();
+        }
+    }
+
+    private void CheckEnemiesDistance()
+    {
+        // ค้นหาผีทั้งหมดในฉาก
+        EnemyAI[] enemies = Object.FindObjectsByType<EnemyAI>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+        
+        if (enemies.Length == 0)
+        {
+            UpdateDangerLevel(DangerLevel.Safe);
+            return;
+        }
+
+        float closestDist = float.MaxValue;
+        
+        foreach (var enemy in enemies)
+        {
+            // ถ้าศัตรูตายแล้ว หรือถูกปิดการใช้งาน ก็ข้ามไป
+            if (enemy.currentState == EnemyAI.EnemyState.Despawned) continue;
+
+            float dist = Vector2.Distance(transform.position, enemy.transform.position);
+            if (dist < closestDist)
+            {
+                closestDist = dist;
+            }
+        }
+
+        // ประเมินระดับความอันตรายจากระยะที่ใกล้ที่สุด
+        if (closestDist <= veryCloseDistance)
+        {
+            UpdateDangerLevel(DangerLevel.VeryClose);
+        }
+        else if (closestDist <= closeDistance)
+        {
+            UpdateDangerLevel(DangerLevel.Close);
+        }
+        else
+        {
+            UpdateDangerLevel(DangerLevel.Safe);
+        }
     }
 
     public void UpdateDangerLevel(DangerLevel level)

@@ -5,6 +5,11 @@ public class LoadSceneManager : MonoBehaviour
 {
     public static LoadSceneManager Instance { get; private set; }
 
+    [Header("Debug Info")]
+    [SerializeField]
+    [Tooltip("ชื่อซีนปัจจุบันที่กำลังเปิดอยู่")]
+    private string currentSceneName = "";
+
     private string _nextSpawnPointId = "";
 
     private void Awake()
@@ -37,6 +42,9 @@ public class LoadSceneManager : MonoBehaviour
 
     private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
+        // อัปเดตชื่อซีนปัจจุบันเพื่อให้โชว์ใน Inspector
+        currentSceneName = scene.name;
+
         // 1. Move Player to the spawn point
         if (!string.IsNullOrEmpty(_nextSpawnPointId) && PlayerController.Instance != null)
         {

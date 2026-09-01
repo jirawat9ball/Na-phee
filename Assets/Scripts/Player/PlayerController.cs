@@ -37,6 +37,8 @@ public class PlayerController : MonoBehaviour
     private Rigidbody2D _rb2D;
     private SpriteRenderer _spriteRenderer;
     private Collider2D _collider;
+    
+    private IInventorySystem _inventory;
 
     private void Awake()
     {
@@ -51,6 +53,7 @@ public class PlayerController : MonoBehaviour
         _rb2D = GetComponent<Rigidbody2D>();
         _spriteRenderer = GetComponentInChildren<SpriteRenderer>();
         _collider = GetComponent<Collider2D>();
+        _inventory = GetComponent<IInventorySystem>();
         
         // ล็อคการหมุนของตัวละครไม่ให้ล้ม
         _rb2D.freezeRotation = true;
@@ -70,11 +73,17 @@ public class PlayerController : MonoBehaviour
         // เช็คว่ามีของที่ Interact ได้อยู่ใกล้ๆ ไหม เพื่อแสดง UI
         CheckInteractableInRange();
 
-        // นำ !IsHiding ออก เพื่อให้ผู้เล่นสามารถกด E เพื่อออกจากการซ่อนได้
+        // กด E เพื่อ Interact หรือ ใช้ไอเทม
         if (Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
         {
-            TryInteract();
+            // ถ้า TryInteract() คืนค่า false (แปลว่าไม่ได้เก็บของหรือคุยกับใคร) ให้ถือว่าเป็นการกด "ใช้ไอเทม"
+            if (!TryInteract())
+            {
+                if (_inventory != null) _inventory.UseItem(_selectedSlotIndex);
+            }
         }
+
+        HandleInventoryInput();
     }
 
     private void FixedUpdate()
@@ -92,6 +101,24 @@ public class PlayerController : MonoBehaviour
         }
 
         HandleMovement();
+    }
+
+    [Header("Inventory Status")]
+    [SerializeField]
+    [Tooltip("ช่องเก็บของที่เลือกอยู่ (0 = ช่องแรก, 1 = ช่องสอง, 2 = ช่องสาม)")]
+    private int _selectedSlotIndex = 0;
+
+    private void HandleInventoryInput()
+    {
+        if (_inventory == null || Keyboard.current == null) return;
+
+        // เลือกสล็อต (กด 1, 2, 3)
+        if (Keyboard.current.digit1Key.wasPressedThisFrame) _selectedSlotIndex = 0;
+        if (Keyboard.current.digit2Key.wasPressedThisFrame) _selectedSlotIndex = 1;
+        if (Keyboard.current.digit3Key.wasPressedThisFrame) _selectedSlotIndex = 2;
+        
+        // ทิ้งไอเทมในสล็อตที่เลือก (กด Q)
+        if (Keyboard.current.qKey.wasPressedThisFrame) _inventory.DropItem(_selectedSlotIndex);
     }
 
     private void HandleMovement()
@@ -279,7 +306,7 @@ public class PlayerController : MonoBehaviour
     }
 
     // --- Interaction Methods ---
-    private void TryInteract()
+    private bool TryInteract()
     {
         Vector2 checkPosition = interactionPoint != null ? interactionPoint.position : transform.position;
         
@@ -288,21 +315,16 @@ public class PlayerController : MonoBehaviour
         
         if (hit != null)
         {
-            // เช็กก่อนว่าเป็นของที่เก็บได้ (Pickup) หรือไม่
-            IPickupable pickupable = hit.GetComponent<IPickupable>();
-            if (pickupable != null)
-            {
-                pickupable.Pickup(this.gameObject);
-                return; // เก็บของแล้วจบการทำงานเลย
-            }
-
-            // ถ้าไม่ใช่ของที่เก็บได้ ให้เช็กว่าเป็นของที่ Interact ได้ (เช่น พูดคุย, ซ่อนตัว) หรือไม่
+            // เช็กว่าเป็นของที่ Interact ได้ (เช่น เก็บไอเทม, พูดคุย, ซ่อนตัว) หรือไม่
             IInteractable interactable = hit.GetComponent<IInteractable>();
             if (interactable != null)
             {
                 interactable.Interact(this.gameObject);
+                return true; // ทำงานสำเร็จ
             }
         }
+        
+        return false; // ไม่เจอวัตถุอะไรเลย
     }
 
     private void OnDrawGizmosSelected()
