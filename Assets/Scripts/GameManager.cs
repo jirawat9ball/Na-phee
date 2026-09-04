@@ -23,6 +23,22 @@ public class GameManager : MonoBehaviour
         }
     }
 
+    private void Update()
+    {
+        if (UnityEngine.InputSystem.Keyboard.current != null)
+        {
+            if (UnityEngine.InputSystem.Keyboard.current.f5Key.wasPressedThisFrame)
+            {
+                if (SaveManager.Instance != null) SaveManager.Instance.SaveGame();
+            }
+            
+            if (UnityEngine.InputSystem.Keyboard.current.f9Key.wasPressedThisFrame)
+            {
+                if (SaveManager.Instance != null) SaveManager.Instance.LoadGame();
+            }
+        }
+    }
+
     public void ChangeState(GameState newState)
     {
         CurrentState = newState;

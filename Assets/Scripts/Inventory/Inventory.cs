@@ -66,11 +66,51 @@ public class Inventory : MonoBehaviour, IInventorySystem
             if (itemToDrop != null && itemToDrop.dropPrefab != null)
             {
                 // โยนลงพื้น (สร้าง GameObject ใหม่จาก Prefab)
-                Instantiate(itemToDrop.dropPrefab, transform.position, Quaternion.identity);
+                GameObject dropObj = Instantiate(itemToDrop.dropPrefab, transform.position, Quaternion.identity);
+                
+                // ให้ ID ใหม่กับไอเทมที่ถูกโยนทิ้งเพื่อจะได้ไม่ผูกกับของที่เก็บมาแล้ว
+                UniqueID uniqueID = dropObj.GetComponent<UniqueID>();
+                if (uniqueID != null)
+                {
+                    uniqueID.Generate();
+                }
+
                 Debug.Log($"[Inventory] ทิ้งไอเทม {itemToDrop.itemName} จากกระเป๋าลงพื้น");
             }
             inventory.RemoveAt(slotIndex);
             OnInventoryChanged?.Invoke(); // แจ้งเตือน UI
         }
+    }
+
+    public void SaveInventory(SaveData data)
+    {
+        data.inventoryItemNames.Clear();
+        foreach (var item in inventory)
+        {
+            if (item != null)
+            {
+                // บันทึกเฉพาะชื่อ (ต้องตั้งชื่อไฟล์ Asset ให้ตรงกับชื่อไอเทม)
+                data.inventoryItemNames.Add(item.name);
+            }
+        }
+    }
+
+    public void LoadInventory(SaveData data)
+    {
+        inventory.Clear();
+        foreach (string itemName in data.inventoryItemNames)
+        {
+            // โหลดจากโฟลเดอร์ Resources/Item/
+            ItemData loadedItem = Resources.Load<ItemData>($"Item/{itemName}");
+            if (loadedItem != null)
+            {
+                inventory.Add(loadedItem);
+            }
+            else
+            {
+                Debug.LogWarning($"[Inventory] ไม่สามารถโหลดไอเทม: {itemName} ได้ กรุณาตรวจสอบว่ามีไฟล์นี้อยู่ในโฟลเดอร์ Resources/Item หรือไม่");
+            }
+        }
+        OnInventoryChanged?.Invoke();
     }
 }

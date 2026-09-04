@@ -119,6 +119,63 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
+--- !u!1001 &96229242
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 59034776577992639, guid: 081f5946fdc5c204f8c93c933fd89f7c, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 2.26
+      objectReference: {fileID: 0}
+    - target: {fileID: 59034776577992639, guid: 081f5946fdc5c204f8c93c933fd89f7c, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -2.26
+      objectReference: {fileID: 0}
+    - target: {fileID: 59034776577992639, guid: 081f5946fdc5c204f8c93c933fd89f7c, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 59034776577992639, guid: 081f5946fdc5c204f8c93c933fd89f7c, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 59034776577992639, guid: 081f5946fdc5c204f8c93c933fd89f7c, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 59034776577992639, guid: 081f5946fdc5c204f8c93c933fd89f7c, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 59034776577992639, guid: 081f5946fdc5c204f8c93c933fd89f7c, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 59034776577992639, guid: 081f5946fdc5c204f8c93c933fd89f7c, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 59034776577992639, guid: 081f5946fdc5c204f8c93c933fd89f7c, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 59034776577992639, guid: 081f5946fdc5c204f8c93c933fd89f7c, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1145265350439860952, guid: 081f5946fdc5c204f8c93c933fd89f7c, type: 3}
+      propertyPath: m_Name
+      value: potion (1)
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 081f5946fdc5c204f8c93c933fd89f7c, type: 3}
 --- !u!1 &117816694
 GameObject:
   m_ObjectHideFlags: 0
@@ -1936,6 +1993,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1606655024}
   - component: {fileID: 1606655025}
+  - component: {fileID: 1606655026}
   m_Layer: 0
   m_Name: GameManager
   m_TagString: Untagged
@@ -1972,6 +2030,24 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameManager
   CurrentState: 0
+--- !u!114 &1606655026
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1606655022}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 60a7edc18f1bd9b4abaf528ac21dac33, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SaveManager
+  Data:
+    currentScene: 
+    playerHPState: 0
+    playerPosition: []
+    inventoryItemNames: []
+    collectedItems: []
 --- !u!1 &1622652871
 GameObject:
   m_ObjectHideFlags: 0
@@ -2948,6 +3024,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1889d3eb9fef7e142b7d19e4c839ad14, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::LoadSceneManager
+  currentSceneName: 
 --- !u!4 &2084196053
 Transform:
   m_ObjectHideFlags: 0
@@ -3032,3 +3109,4 @@ SceneRoots:
   - {fileID: 198238769}
   - {fileID: 565091144}
   - {fileID: 5296060997051097533}
+  - {fileID: 96229242}

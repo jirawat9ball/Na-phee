@@ -203,6 +203,11 @@ public class PlayerController : MonoBehaviour
         }
     }
 
+    public void ForceSetState(HPState newState)
+    {
+        ChangeState(newState);
+    }
+
     private void ChangeState(HPState newState)
     {
         CurrentState = newState;
