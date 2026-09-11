@@ -53,7 +53,17 @@ public class LoadSceneManager : MonoBehaviour
             {
                 if (spawnPoint.spawnPointId == _nextSpawnPointId)
                 {
-                    PlayerController.Instance.transform.position = spawnPoint.transform.position;
+                    Vector3 newPos = spawnPoint.transform.position;
+                    if (spawnPoint.keepPlayerY)
+                    {
+                        newPos.y = PlayerController.Instance.transform.position.y;
+                    }
+                    if (spawnPoint.keepPlayerX)
+                    {
+                        newPos.x = PlayerController.Instance.transform.position.x;
+                    }
+                    PlayerController.Instance.transform.position = newPos;
+
                     if (spawnPoint.forceFacingDirection)
                     {
                         PlayerController.Instance.SetFacingDirection(spawnPoint.faceRight);
