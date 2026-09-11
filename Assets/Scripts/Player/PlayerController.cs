@@ -25,17 +25,16 @@ public class PlayerController : MonoBehaviour
     public LayerMask interactableLayer;
 
     [Header("Visual Settings")]
-    [Tooltip("ภาพตอนร่างกายปกติ")]
-    public Sprite normalSprite;
-    [Tooltip("ภาพตอนเสียอวัยวะ")]
-    public Sprite limbLossSprite;
-    [Tooltip("ภาพตอนเหลือแต่หัว")]
-    public Sprite skullSprite;
+    [Tooltip("ใช้ Animator แทนการเปลี่ยนภาพ Sprite แบบเดิม")]
+    // (ตอนนี้ไม่จำเป็นต้องใช้ Sprite แล้วเพราะ Animator จะจัดการให้)
+    // แต่เก็บไว้เป็น Comment หรือลบทิ้งได้เลย
+    // public Sprite normalSprite; ...
 
     public bool IsHiding { get; private set; }
 
     private Rigidbody2D _rb2D;
     private SpriteRenderer _spriteRenderer;
+    private Animator _animator;
     private Collider2D _collider;
     
     private IInventorySystem _inventory;
@@ -52,6 +51,7 @@ public class PlayerController : MonoBehaviour
 
         _rb2D = GetComponent<Rigidbody2D>();
         _spriteRenderer = GetComponentInChildren<SpriteRenderer>();
+        _animator = GetComponentInChildren<Animator>();
         _collider = GetComponent<Collider2D>();
         _inventory = GetComponent<IInventorySystem>();
         
@@ -61,8 +61,8 @@ public class PlayerController : MonoBehaviour
 
     private void Start()
     {
-        // อัปเดตภาพครั้งแรกตอนเริ่มเกม
-        UpdateSprite();
+        // อัปเดตอนิเมชั่นครั้งแรกตอนเริ่มเกม
+        UpdateAnimationState();
     }
 
     private void Update()
@@ -164,6 +164,13 @@ public class PlayerController : MonoBehaviour
         // Normalize เพื่อไม่ให้การเดินทแยงมุมเร็วเกินไป
         Vector2 moveDir = new Vector2(moveX, moveY).normalized;
         _rb2D.linearVelocity = moveDir * currentSpeed;
+
+        // อัปเดตอนิเมชั่นการเดิน
+        if (_animator != null)
+        {
+            bool isMoving = moveDir.sqrMagnitude > 0;
+            _animator.SetBool("IsMoving", isMoving);
+        }
     }
 
     // --- Health Methods ---
@@ -211,26 +218,17 @@ public class PlayerController : MonoBehaviour
     private void ChangeState(HPState newState)
     {
         CurrentState = newState;
-        UpdateSprite(); // อัปเดตภาพทันทีที่สถานะเปลี่ยน
+        UpdateAnimationState(); // อัปเดตอนิเมชั่นทันทีที่สถานะเปลี่ยน
         OnStateChanged?.Invoke(CurrentState);
         Debug.Log($"[PlayerController] State changed to: {CurrentState}");
     }
 
-    private void UpdateSprite()
+    private void UpdateAnimationState()
     {
-        if (_spriteRenderer == null) return;
-
-        switch (CurrentState)
+        if (_animator != null)
         {
-            case HPState.Normal:
-                if (normalSprite != null) _spriteRenderer.sprite = normalSprite;
-                break;
-            case HPState.LimbLoss:
-                if (limbLossSprite != null) _spriteRenderer.sprite = limbLossSprite;
-                break;
-            case HPState.Skull:
-                if (skullSprite != null) _spriteRenderer.sprite = skullSprite;
-                break;
+            // ส่งค่า Enum เข้า Animator (0 = Normal, 1 = LimbLoss, 2 = Skull)
+            _animator.SetInteger("FormState", (int)CurrentState);
         }
     }
 
