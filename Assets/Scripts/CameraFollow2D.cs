@@ -18,6 +18,8 @@ public class CameraFollow2D : MonoBehaviour
     public bool useBounds = false;
     [Tooltip("ใส่ Collider2D ที่เป็นขอบเขตของฉาก (ถ้ามีจะคำนวณ min/max อัตโนมัติ)")]
     public Collider2D boundsCollider;
+    [Tooltip("บีบขนาดกล้องไม่ให้ใหญ่เกินกรอบฉากอัตโนมัติ")]
+    public bool autoFitToBounds = true;
     public Vector2 minBounds;
     public Vector2 maxBounds;
     
@@ -46,10 +48,22 @@ public class CameraFollow2D : MonoBehaviour
     {
         if (boundsCollider != null && _cam != null)
         {
+            Bounds bounds = boundsCollider.bounds;
+
+            if (autoFitToBounds)
+            {
+                float maxOrthoByHeight = bounds.size.y / 2f;
+                float maxOrthoByWidth = (bounds.size.x / 2f) / _cam.aspect;
+                float maxOrtho = Mathf.Min(maxOrthoByHeight, maxOrthoByWidth);
+                
+                if (_cam.orthographicSize > maxOrtho)
+                {
+                    _cam.orthographicSize = maxOrtho;
+                }
+            }
+
             float cameraHeight = _cam.orthographicSize;
             float cameraWidth = cameraHeight * _cam.aspect;
-
-            Bounds bounds = boundsCollider.bounds;
             
             minBounds = new Vector2(bounds.min.x + cameraWidth, bounds.min.y + cameraHeight);
             maxBounds = new Vector2(bounds.max.x - cameraWidth, bounds.max.y - cameraHeight);
@@ -80,6 +94,11 @@ public class CameraFollow2D : MonoBehaviour
             {
                 return;
             }
+        }
+
+        if (useBounds)
+        {
+            UpdateBounds();
         }
 
         if (enableLookAhead)

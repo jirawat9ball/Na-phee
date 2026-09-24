@@ -11,6 +11,12 @@ public class PlayerSpawnPoint : MonoBehaviour
     [Tooltip("ถ้าติ๊กถูก ผู้เล่นจะหันหน้าไปทางขวาเมื่อมาเกิดที่นี่ (มีผลเมื่อ forceFacingDirection = true)")]
     public bool faceRight = true;
 
+    [Tooltip("ถ้าติ๊กถูก ผู้เล่นจะใช้ตำแหน่งแกน Y เดิมจากฉากที่แล้ว (แกน X จะใช้ของจุด Spawn นี้)")]
+    public bool keepPlayerY = false;
+
+    [Tooltip("ถ้าติ๊กถูก ผู้เล่นจะใช้ตำแหน่งแกน X เดิมจากฉากที่แล้ว (แกน Y จะใช้ของจุด Spawn นี้)")]
+    public bool keepPlayerX = false;
+
     private void OnDrawGizmos()
     {
         Gizmos.color = new Color(0, 1, 0, 0.5f);

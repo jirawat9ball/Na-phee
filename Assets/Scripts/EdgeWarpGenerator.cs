@@ -135,16 +135,22 @@ public class EdgeWarpGenerator : MonoBehaviour
         PlayerSpawnPoint spawnPoint = spawnObj.AddComponent<PlayerSpawnPoint>();
         spawnPoint.spawnPointId = dirName + "_" + sceneName; // เช่น "left_Town"
 
-        // ตั้งค่าการหันหน้าให้สอดคล้องกับทิศทาง (เช่น มาจากซ้าย ก็ควรหันหน้าไปทางขวา)
+        // ตั้งค่าการหันหน้าและพิกัดให้สอดคล้องกับทิศทาง
         if (direction == Vector2.left) 
         {
             spawnPoint.forceFacingDirection = true;
             spawnPoint.faceRight = true;
+            spawnPoint.keepPlayerY = true; // ดึงแกน Y เดิมมาใช้
         }
         else if (direction == Vector2.right)
         {
             spawnPoint.forceFacingDirection = true;
             spawnPoint.faceRight = false;
+            spawnPoint.keepPlayerY = true; // ดึงแกน Y เดิมมาใช้
+        }
+        else if (direction == Vector2.up || direction == Vector2.down)
+        {
+            spawnPoint.keepPlayerX = true; // ดึงแกน X เดิมมาใช้เวลาเดินขึ้นลง
         }
     }
 }
