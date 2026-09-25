@@ -13,4 +13,4 @@ MonoBehaviour:
   m_Name: terrace to main_hall
   m_EditorClassIdentifier: Assembly-CSharp::WarpData
   targetScene: Main Hall
-  spawnPointId: right_Main Hall
+  spawnPointId: left_Main Hall

@@ -2,6 +2,24 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using System;
 
+// คลาสสำหรับเก็บข้อมูลอนิเมชั่นของแต่ละร่าง
+[System.Serializable]
+public class FormSprites
+{
+    [Tooltip("ภาพเฟรมลำตัวตอนยืนนิ่ง")]
+    public Sprite[] idleFrames;
+    [Tooltip("ภาพเฟรมตาตอนยืนนิ่ง (ควรมีจำนวนเท่ากับเฟรมลำตัว)")]
+    public Sprite[] idleEyeFrames;
+
+    [Tooltip("ภาพเฟรมลำตัวตอนเดิน")]
+    public Sprite[] walkFrames;
+    [Tooltip("ภาพเฟรมตาตอนเดิน (ควรมีจำนวนเท่ากับเฟรมลำตัว)")]
+    public Sprite[] walkEyeFrames;
+
+    [Tooltip("ระยะเวลาต่อ 1 เฟรม (วินาที)")]
+    public float frameRate = 0.1f;
+}
+
 [RequireComponent(typeof(Rigidbody2D))]
 public class PlayerController : MonoBehaviour
 {
@@ -18,26 +36,39 @@ public class PlayerController : MonoBehaviour
     public float baseRunSpeed = 6f;
 
     [Header("Interaction Settings")]
-    public float interactionRange = 1.5f;
-    [Tooltip("จุดศูนย์กลางของการหาของที่ Interact ได้ (ถ้าไม่ใส่จะใช้ตำแหน่งของ Player)")]
+    [Tooltip("ขนาดพื้นที่ (กว้าง, สูง) สำหรับหาของที่ Interact ได้")]
+    public Vector2 interactionSize = new Vector2(2f, 2f);
+    [Tooltip("ระยะเยื้อง (Offset) ของพื้นที่ Interact (แกน X จะสลับซ้ายขวาตามการหันหน้าให้อัตโนมัติ)")]
+    public Vector2 interactionOffset = Vector2.zero;
+    [Tooltip("จุดศูนย์กลาง (Transform) ของการหาของที่ Interact ได้ (ถ้าใส่ จะใช้อันนี้เป็นจุดตั้งต้นแทนตำแหน่ง Player)")]
     public Transform interactionPoint;
     [Tooltip("Layer ของวัตถุที่สามารถ Interact ได้")]
     public LayerMask interactableLayer;
 
     [Header("Visual Settings")]
-    [Tooltip("ใช้ Animator แทนการเปลี่ยนภาพ Sprite แบบเดิม")]
-    // (ตอนนี้ไม่จำเป็นต้องใช้ Sprite แล้วเพราะ Animator จะจัดการให้)
-    // แต่เก็บไว้เป็น Comment หรือลบทิ้งได้เลย
-    // public Sprite normalSprite; ...
+    [Tooltip("SpriteRenderer หลักของตัวละคร (ถ้าไม่ใส่จะค้นหาอัตโนมัติจาก Object ลูก)")]
+    public SpriteRenderer bodySpriteRenderer;
+    [Tooltip("SpriteRenderer สำหรับตาของตัวละคร (ต้องลากมาใส่เอง)")]
+    public SpriteRenderer eyeSpriteRenderer;
+
+    [Header("Animation Settings")]
+    [Tooltip("ตั้งค่าภาพและอนิเมชั่นของร่างปกติ")]
+    public FormSprites normalForm;
+    [Tooltip("ตั้งค่าภาพและอนิเมชั่นของร่างเสียแขนขา")]
+    public FormSprites limbLossForm;
+    [Tooltip("ตั้งค่าภาพและอนิเมชั่นของร่างหัวกะโหลก")]
+    public FormSprites skullForm;
 
     public bool IsHiding { get; private set; }
 
     private Rigidbody2D _rb2D;
-    private SpriteRenderer _spriteRenderer;
-    private Animator _animator;
     private Collider2D _collider;
-    
     private IInventorySystem _inventory;
+
+    // ตัวแปรสำหรับคุมอนิเมชั่นด้วยสคริปต์
+    private float _animationTimer = 0f;
+    private int _currentFrameIndex = 0;
+    private bool _isMoving = false;
 
     private void Awake()
     {
@@ -50,8 +81,12 @@ public class PlayerController : MonoBehaviour
         DontDestroyOnLoad(gameObject);
 
         _rb2D = GetComponent<Rigidbody2D>();
-        _spriteRenderer = GetComponentInChildren<SpriteRenderer>();
-        _animator = GetComponentInChildren<Animator>();
+        
+        if (bodySpriteRenderer == null)
+        {
+            bodySpriteRenderer = GetComponentInChildren<SpriteRenderer>();
+        }
+        
         _collider = GetComponent<Collider2D>();
         _inventory = GetComponent<IInventorySystem>();
         
@@ -61,8 +96,8 @@ public class PlayerController : MonoBehaviour
 
     private void Start()
     {
-        // อัปเดตอนิเมชั่นครั้งแรกตอนเริ่มเกม
-        UpdateAnimationState();
+        // บังคับอัปเดตภาพครั้งแรก
+        UpdateSpriteAnimation(true);
     }
 
     private void Update()
@@ -70,13 +105,16 @@ public class PlayerController : MonoBehaviour
         if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameManager.GameState.Playing) 
             return;
 
-        // เช็คว่ามีของที่ Interact ได้อยู่ใกล้ๆ ไหม เพื่อแสดง UI
+        // อัปเดตการเล่นอนิเมชั่นสลับภาพ (ทำงานทุกเฟรม)
+        if (!IsHiding)
+        {
+            UpdateSpriteAnimation();
+        }
+
         CheckInteractableInRange();
 
-        // กด E เพื่อ Interact หรือ ใช้ไอเทม
         if (Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
         {
-            // ถ้า TryInteract() คืนค่า false (แปลว่าไม่ได้เก็บของหรือคุยกับใคร) ให้ถือว่าเป็นการกด "ใช้ไอเทม"
             if (!TryInteract())
             {
                 if (_inventory != null) _inventory.UseItem(_selectedSlotIndex);
@@ -91,16 +129,86 @@ public class PlayerController : MonoBehaviour
         if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameManager.GameState.Playing) 
         {
             _rb2D.linearVelocity = Vector2.zero;
+            _isMoving = false;
             return;
         }
 
         if (IsHiding)
         {
             _rb2D.linearVelocity = Vector2.zero;
+            _isMoving = false;
             return;
         }
 
         HandleMovement();
+    }
+
+    // --- ส่วนที่จัดการอนิเมชั่นเปลี่ยนภาพด้วยสคริปต์ ---
+    private void UpdateSpriteAnimation(bool forceReset = false)
+    {
+        // ดึงข้อมูล Form (ร่าง) ปัจจุบันออกมา
+        FormSprites currentFormSprites = GetCurrentFormSprites();
+        if (currentFormSprites == null) return;
+
+        // เลือก Array ว่าจะใช้ภาพเดิน หรือ ภาพยืนนิ่ง
+        Sprite[] activeFrames = _isMoving ? currentFormSprites.walkFrames : currentFormSprites.idleFrames;
+        Sprite[] activeEyeFrames = _isMoving ? currentFormSprites.walkEyeFrames : currentFormSprites.idleEyeFrames;
+        
+        // ถ้าไม่มีภาพลำตัวใส่ไว้เลยก็ข้ามไป
+        if (activeFrames == null || activeFrames.Length == 0) return;
+
+        // จับเวลาเพื่อเปลี่ยนเฟรม
+        _animationTimer += Time.deltaTime;
+
+        // ถ้านับเวลาครบกำหนด (หรือสั่งบังคับรีเซ็ต เช่น เปลี่ยนร่าง หรือ สลับจากเดินเป็นหยุด)
+        if (_animationTimer >= currentFormSprites.frameRate || forceReset)
+        {
+            _animationTimer = 0f;
+            
+            if (!forceReset)
+            {
+                // เลื่อนไปภาพต่อไป ถ้าถึงภาพสุดท้ายให้กลับไปภาพแรก (Loop)
+                _currentFrameIndex = (_currentFrameIndex + 1) % activeFrames.Length;
+            }
+            else
+            {
+                // บังคับเริ่มที่ภาพแรกสุด
+                _currentFrameIndex = 0;
+            }
+
+            // 1. สั่งเปลี่ยนภาพลำตัว
+            if (bodySpriteRenderer != null)
+            {
+                bodySpriteRenderer.sprite = activeFrames[_currentFrameIndex];
+            }
+
+            // 2. สั่งเปลี่ยนภาพตา (ถ้าตั้งค่าเอาไว้)
+            if (eyeSpriteRenderer != null)
+            {
+                if (activeEyeFrames != null && activeEyeFrames.Length > 0)
+                {
+                    // เผื่อในกรณีที่เผลอใส่จำนวนรูปตาไม่เท่ากับรูปลำตัว จะได้ดึงภาพตามาวน Loop ได้แบบไม่ Error
+                    int eyeIndex = _currentFrameIndex % activeEyeFrames.Length;
+                    eyeSpriteRenderer.sprite = activeEyeFrames[eyeIndex];
+                }
+                else
+                {
+                    // ถ้าช่องนี้ไม่มีภาพตา ก็ให้ลบรูปตาทิ้งชั่วคราว
+                    eyeSpriteRenderer.sprite = null;
+                }
+            }
+        }
+    }
+
+    private FormSprites GetCurrentFormSprites()
+    {
+        switch (CurrentState)
+        {
+            case HPState.Normal: return normalForm;
+            case HPState.LimbLoss: return limbLossForm;
+            case HPState.Skull: return skullForm;
+            default: return normalForm;
+        }
     }
 
     [Header("Inventory Status")]
@@ -112,21 +220,19 @@ public class PlayerController : MonoBehaviour
     {
         if (_inventory == null || Keyboard.current == null) return;
 
-        // เลือกสล็อต (กด 1, 2, 3)
         if (Keyboard.current.digit1Key.wasPressedThisFrame) _selectedSlotIndex = 0;
         if (Keyboard.current.digit2Key.wasPressedThisFrame) _selectedSlotIndex = 1;
         if (Keyboard.current.digit3Key.wasPressedThisFrame) _selectedSlotIndex = 2;
         
-        // ทิ้งไอเทมในสล็อตที่เลือก (กด Q)
         if (Keyboard.current.qKey.wasPressedThisFrame) _inventory.DropItem(_selectedSlotIndex);
     }
 
     private void HandleMovement()
     {
-        // รับค่าจาก W, A, S, D หรือ ลูกศร สำหรับการเดินแบบ 8 ทิศทาง (ใช้ New Input System)
         float moveX = 0f;
         float moveY = 0f;
         bool isRunning = false;
+        
         if (Keyboard.current != null)
         {
             if (Keyboard.current.dKey.isPressed || Keyboard.current.rightArrowKey.isPressed) moveX += 1f;
@@ -137,7 +243,6 @@ public class PlayerController : MonoBehaviour
             isRunning = Keyboard.current.leftShiftKey.isPressed;
         }
         
-        // หันหน้าตัวละครตามทิศทางที่เดิน (เฉพาะแกน X)
         if (moveX != 0)
         {
             Vector3 scale = transform.localScale;
@@ -148,28 +253,24 @@ public class PlayerController : MonoBehaviour
         float speedMultiplier = 1f;
         switch (CurrentState)
         {
-            case HPState.Normal:
-                speedMultiplier = 1.0f;
-                break;
-            case HPState.LimbLoss:
-                speedMultiplier = 1.2f;
-                break;
-            case HPState.Skull:
-                speedMultiplier = 1.5f;
-                break;
+            case HPState.Normal: speedMultiplier = 1.0f; break;
+            case HPState.LimbLoss: speedMultiplier = 1.2f; break;
+            case HPState.Skull: speedMultiplier = 1.5f; break;
         }
 
         float currentSpeed = (isRunning ? baseRunSpeed : baseWalkSpeed) * speedMultiplier;
         
-        // Normalize เพื่อไม่ให้การเดินทแยงมุมเร็วเกินไป
         Vector2 moveDir = new Vector2(moveX, moveY).normalized;
         _rb2D.linearVelocity = moveDir * currentSpeed;
 
-        // อัปเดตอนิเมชั่นการเดิน
-        if (_animator != null)
+        // อัปเดตสถานะการเดิน เพื่อให้ UpdateSpriteAnimation() รู้ว่าต้องใช้ชุดภาพไหน
+        bool wasMoving = _isMoving;
+        _isMoving = moveDir.sqrMagnitude > 0;
+
+        // ถ้าเพิ่งเริ่มเดิน หรือเพิ่งหยุดเดิน ให้บังคับรีเซ็ตอนิเมชั่นทันที จะได้ไม่หน่วงรอ
+        if (wasMoving != _isMoving)
         {
-            bool isMoving = moveDir.sqrMagnitude > 0;
-            _animator.SetBool("IsMoving", isMoving);
+            UpdateSpriteAnimation(true);
         }
     }
 
@@ -218,18 +319,12 @@ public class PlayerController : MonoBehaviour
     private void ChangeState(HPState newState)
     {
         CurrentState = newState;
-        UpdateAnimationState(); // อัปเดตอนิเมชั่นทันทีที่สถานะเปลี่ยน
+        
+        // บังคับเปลี่ยนภาพทันทีที่สลับร่าง
+        UpdateSpriteAnimation(true);
+        
         OnStateChanged?.Invoke(CurrentState);
         Debug.Log($"[PlayerController] State changed to: {CurrentState}");
-    }
-
-    private void UpdateAnimationState()
-    {
-        if (_animator != null)
-        {
-            // ส่งค่า Enum เข้า Animator (0 = Normal, 1 = LimbLoss, 2 = Skull)
-            _animator.SetInteger("FormState", (int)CurrentState);
-        }
     }
 
     private void DropBodyPart()
@@ -266,6 +361,21 @@ public class PlayerController : MonoBehaviour
     // --- Interaction Methods ---
     private IInteractable _currentInteractable;
 
+    private Vector2 GetInteractionCenter()
+    {
+        Vector2 center = transform.position;
+        if (interactionPoint != null)
+        {
+            center = interactionPoint.position;
+        }
+        
+        // ถ้าตัวละครหันซ้าย (localScale.x ติดลบ) ให้กลับด้าน Offset X ด้วย
+        float facingMultiplier = transform.localScale.x > 0 ? 1f : -1f;
+        center += new Vector2(interactionOffset.x * facingMultiplier, interactionOffset.y);
+        
+        return center;
+    }
+
     private void CheckInteractableInRange()
     {
         if (IsHiding)
@@ -278,14 +388,13 @@ public class PlayerController : MonoBehaviour
             return;
         }
 
-        Vector2 checkPosition = interactionPoint != null ? interactionPoint.position : transform.position;
-        Collider2D hit = Physics2D.OverlapCircle(checkPosition, interactionRange, interactableLayer);
+        Vector2 checkPosition = GetInteractionCenter();
+        Collider2D hit = Physics2D.OverlapBox(checkPosition, interactionSize, 0f, interactableLayer);
         
         if (hit != null)
         {
             IInteractable interactable = hit.GetComponent<IInteractable>();
             
-            // ปิด Indicator ของอันเก่าถ้าเป้าหมายเปลี่ยน
             if (_currentInteractable != null && _currentInteractable != interactable)
             {
                 _currentInteractable.ShowIndicator(false);
@@ -294,7 +403,6 @@ public class PlayerController : MonoBehaviour
 
             if (interactable != null)
             {
-                // สั่งให้โชว์ไอคอนที่ตัว Object นอกเหนือจาก UI
                 interactable.ShowIndicator(true);
             }
         }
@@ -308,33 +416,37 @@ public class PlayerController : MonoBehaviour
         }
     }
 
-    // --- Interaction Methods ---
     private bool TryInteract()
     {
-        Vector2 checkPosition = interactionPoint != null ? interactionPoint.position : transform.position;
+        Vector2 checkPosition = GetInteractionCenter();
         
-        // ใช้ Physics2D สร้างวงกลมเพื่อตรวจจับวัตถุ 2D ในระยะ
-        Collider2D hit = Physics2D.OverlapCircle(checkPosition, interactionRange, interactableLayer);
+        Collider2D hit = Physics2D.OverlapBox(checkPosition, interactionSize, 0f, interactableLayer);
         
         if (hit != null)
         {
-            // เช็กว่าเป็นของที่ Interact ได้ (เช่น เก็บไอเทม, พูดคุย, ซ่อนตัว) หรือไม่
             IInteractable interactable = hit.GetComponent<IInteractable>();
             if (interactable != null)
             {
                 interactable.Interact(this.gameObject);
-                return true; // ทำงานสำเร็จ
+                return true; 
             }
         }
         
-        return false; // ไม่เจอวัตถุอะไรเลย
+        return false; 
     }
 
     private void OnDrawGizmosSelected()
     {
-        Vector2 checkPosition = interactionPoint != null ? interactionPoint.position : transform.position;
+        Vector2 center = transform.position;
+        if (interactionPoint != null)
+        {
+            center = interactionPoint.position;
+        }
+        float facingMultiplier = transform.localScale.x > 0 ? 1f : -1f;
+        center += new Vector2(interactionOffset.x * facingMultiplier, interactionOffset.y);
+
         Gizmos.color = Color.yellow;
-        Gizmos.DrawWireSphere(checkPosition, interactionRange);
+        Gizmos.DrawWireCube(center, interactionSize);
     }
 
     // --- Stealth Methods ---
@@ -344,17 +456,15 @@ public class PlayerController : MonoBehaviour
         if (hiding)
         {
             Debug.Log($"[PlayerController] Player is now hiding. Type: {type}");
-            // ปิดการแสดงผล
-            if (_spriteRenderer != null) _spriteRenderer.enabled = false;
-            // ปิดการชน
+            if (bodySpriteRenderer != null) bodySpriteRenderer.enabled = false;
+            if (eyeSpriteRenderer != null) eyeSpriteRenderer.enabled = false;
             if (_collider != null) _collider.enabled = false;
         }
         else
         {
             Debug.Log("[PlayerController] Player stopped hiding.");
-            // เปิดการแสดงผลกลับมา
-            if (_spriteRenderer != null) _spriteRenderer.enabled = true;
-            // เปิดการชนกลับมา
+            if (bodySpriteRenderer != null) bodySpriteRenderer.enabled = true;
+            if (eyeSpriteRenderer != null) eyeSpriteRenderer.enabled = true;
             if (_collider != null) _collider.enabled = true;
         }
     }

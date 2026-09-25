@@ -11,18 +11,18 @@ TagManager:
   - interact
   - Water
   - UI
+  - Minigame
   - 
   - 
   - 
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
-  - 
+  - Rope1
+  - Rope2
+  - Rope3
+  - Rope4
+  - Rope5
+  - Rope6
+  - Rope7
+  - Rope8
   - 
   - 
   - 
@@ -38,6 +38,9 @@ TagManager:
   - 
   - 
   m_SortingLayers:
+  - name: Minigame
+    uniqueID: 3930172075
+    locked: 0
   - name: Default
     uniqueID: 0
     locked: 0

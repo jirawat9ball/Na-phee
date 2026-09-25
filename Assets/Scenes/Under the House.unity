@@ -386,7 +386,7 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 2991411517731990331, guid: 3ec5155d8d0b6d5478d4b3f430c55276, type: 3}
+  m_Sprite: {fileID: 7698436300068311587, guid: 14c982aac56e47c4ebc040e269495f81, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -470,7 +470,7 @@ BoxCollider2D:
   m_SpriteTilingProperty:
     border: {x: 0, y: 0, z: 0, w: 0}
     pivot: {x: 0.5, y: 0.5}
-    oldSize: {x: 19.2, y: 10.8}
+    oldSize: {x: 17.92, y: 5.92}
     newSize: {x: 1, y: 1}
     adaptiveTilingThreshold: 0.5
     drawMode: 0
@@ -1025,6 +1025,7 @@ MonoBehaviour:
   lookAheadSpeed: 3
   useBounds: 1
   boundsCollider: {fileID: 198238771}
+  autoFitToBounds: 1
   minBounds: {x: 0, y: 0}
   maxBounds: {x: 0, y: 0}
 --- !u!1 &554065934
@@ -1654,14 +1655,32 @@ MonoBehaviour:
   CurrentState: 0
   baseWalkSpeed: 3
   baseRunSpeed: 6
-  interactionRange: 2
+  interactionSize: {x: 2, y: 2}
+  interactionOffset: {x: 0, y: 0}
   interactionPoint: {fileID: 0}
   interactableLayer:
     serializedVersion: 2
     m_Bits: 8
-  normalSprite: {fileID: 7729424716682476112, guid: b08465c2cd90c184cbb396f821956f97, type: 3}
-  limbLossSprite: {fileID: 0}
-  skullSprite: {fileID: 0}
+  bodySpriteRenderer: {fileID: 0}
+  eyeSpriteRenderer: {fileID: 0}
+  normalForm:
+    idleFrames: []
+    idleEyeFrames: []
+    walkFrames: []
+    walkEyeFrames: []
+    frameRate: 0.1
+  limbLossForm:
+    idleFrames: []
+    idleEyeFrames: []
+    walkFrames: []
+    walkEyeFrames: []
+    frameRate: 0.1
+  skullForm:
+    idleFrames: []
+    idleEyeFrames: []
+    walkFrames: []
+    walkEyeFrames: []
+    frameRate: 0.1
   _selectedSlotIndex: 0
 --- !u!114 &1150023017
 MonoBehaviour:
