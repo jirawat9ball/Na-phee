@@ -10,7 +10,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 37769a021b71e3c4f9c026f7265eba55, type: 3}
-  m_Name: hallway to main_hall
+  m_Name: scene2 to scene1
   m_EditorClassIdentifier: Assembly-CSharp::WarpData
-  targetScene: Main Hall
-  spawnPointId: right_Main Hall
+  targetScene: Scene1
+  spawnPointId: right_scene1
