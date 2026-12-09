@@ -1,23 +1,45 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 using System;
+using UnityEngine.Serialization;
 
 // คลาสสำหรับเก็บข้อมูลอนิเมชั่นของแต่ละร่าง
 [System.Serializable]
 public class FormSprites
 {
+    [Header("Idle (ยืนนิ่ง - ใช้ร่วมกันทุกทิศทาง)")]
+    [FormerlySerializedAs("idleSideFrames")]
     [Tooltip("ภาพเฟรมลำตัวตอนยืนนิ่ง")]
     public Sprite[] idleFrames;
+    [FormerlySerializedAs("idleSideEyeFrames")]
     [Tooltip("ภาพเฟรมตาตอนยืนนิ่ง (ควรมีจำนวนเท่ากับเฟรมลำตัว)")]
     public Sprite[] idleEyeFrames;
 
+    [Header("Walk Side (เดินซ้าย/ขวา)")]
+    [FormerlySerializedAs("walkFrames")]
     [Tooltip("ภาพเฟรมลำตัวตอนเดิน")]
-    public Sprite[] walkFrames;
+    public Sprite[] walkSideFrames;
+    [FormerlySerializedAs("walkEyeFrames")]
     [Tooltip("ภาพเฟรมตาตอนเดิน (ควรมีจำนวนเท่ากับเฟรมลำตัว)")]
-    public Sprite[] walkEyeFrames;
+    public Sprite[] walkSideEyeFrames;
 
-    [Tooltip("ระยะเวลาต่อ 1 เฟรม (วินาที)")]
+    [Header("Run Side (วิ่งซ้าย/ขวา)")]
+    public Sprite[] runSideFrames;
+    public Sprite[] runSideEyeFrames;
+
+    [Header("Down (เดินลง/หน้าตรง)")]
+    public Sprite[] walkDownFrames;
+    public Sprite[] walkDownEyeFrames;
+
+    [Header("Up (เดินขึ้น/หันหลัง)")]
+    public Sprite[] walkUpFrames;
+    public Sprite[] walkUpEyeFrames;
+
+    [Header("Settings")]
+    [Tooltip("ระยะเวลาต่อ 1 เฟรมสำหรับเดิน (วินาที)")]
     public float frameRate = 0.1f;
+    [Tooltip("ระยะเวลาต่อ 1 เฟรมสำหรับวิ่ง (วินาที)")]
+    public float runFrameRate = 0.07f;
 }
 
 [RequireComponent(typeof(Rigidbody2D))]
@@ -61,6 +83,9 @@ public class PlayerController : MonoBehaviour
 
     public bool IsHiding { get; private set; }
 
+    public enum FacingDirection { Side, Up, Down }
+    public FacingDirection CurrentFacing { get; private set; } = FacingDirection.Side;
+
     private Rigidbody2D _rb2D;
     private Collider2D _collider;
     private IInventorySystem _inventory;
@@ -69,6 +94,7 @@ public class PlayerController : MonoBehaviour
     private float _animationTimer = 0f;
     private int _currentFrameIndex = 0;
     private bool _isMoving = false;
+    private bool _isRunning = false;
 
     private void Awake()
     {
@@ -150,9 +176,48 @@ public class PlayerController : MonoBehaviour
         FormSprites currentFormSprites = GetCurrentFormSprites();
         if (currentFormSprites == null) return;
 
-        // เลือก Array ว่าจะใช้ภาพเดิน หรือ ภาพยืนนิ่ง
-        Sprite[] activeFrames = _isMoving ? currentFormSprites.walkFrames : currentFormSprites.idleFrames;
-        Sprite[] activeEyeFrames = _isMoving ? currentFormSprites.walkEyeFrames : currentFormSprites.idleEyeFrames;
+        // เลือก Array ว่าจะใช้ภาพเดิน หรือ ภาพยืนนิ่ง และอิงตามทิศทางที่หันหน้า
+        Sprite[] activeFrames = null;
+        Sprite[] activeEyeFrames = null;
+
+        if (_isMoving)
+        {
+            if (_isRunning)
+            {
+                // เฉพาะตอนหันข้างเท่านั้นที่จะดึงรูปวิ่งมาใช้ ถ้าหันขึ้น/ลงจะข้ามไปใช้รูปเดินแทน
+                if (CurrentFacing == FacingDirection.Side && currentFormSprites.runSideFrames != null && currentFormSprites.runSideFrames.Length > 0)
+                {
+                    activeFrames = currentFormSprites.runSideFrames;
+                    activeEyeFrames = currentFormSprites.runSideEyeFrames;
+                }
+            }
+
+            // ถ้าไม่ได้วิ่ง หรือไม่มีรูปวิ่ง ให้ใช้รูปเดินแทน (Fallback)
+            if (activeFrames == null)
+            {
+                if (CurrentFacing == FacingDirection.Up && currentFormSprites.walkUpFrames != null && currentFormSprites.walkUpFrames.Length > 0)
+                {
+                    activeFrames = currentFormSprites.walkUpFrames;
+                    activeEyeFrames = currentFormSprites.walkUpEyeFrames;
+                }
+                else if (CurrentFacing == FacingDirection.Down && currentFormSprites.walkDownFrames != null && currentFormSprites.walkDownFrames.Length > 0)
+                {
+                    activeFrames = currentFormSprites.walkDownFrames;
+                    activeEyeFrames = currentFormSprites.walkDownEyeFrames;
+                }
+                else // Default to Side
+                {
+                    activeFrames = currentFormSprites.walkSideFrames;
+                    activeEyeFrames = currentFormSprites.walkSideEyeFrames;
+                }
+            }
+        }
+        else
+        {
+            // ใช้ Idle หลักอันเดียวสำหรับทุกทิศทาง
+            activeFrames = currentFormSprites.idleFrames;
+            activeEyeFrames = currentFormSprites.idleEyeFrames;
+        }
         
         // ถ้าไม่มีภาพลำตัวใส่ไว้เลยก็ข้ามไป
         if (activeFrames == null || activeFrames.Length == 0) return;
@@ -161,7 +226,8 @@ public class PlayerController : MonoBehaviour
         _animationTimer += Time.deltaTime;
 
         // ถ้านับเวลาครบกำหนด (หรือสั่งบังคับรีเซ็ต เช่น เปลี่ยนร่าง หรือ สลับจากเดินเป็นหยุด)
-        if (_animationTimer >= currentFormSprites.frameRate || forceReset)
+        float currentFrameRate = (_isMoving && _isRunning) ? currentFormSprites.runFrameRate : currentFormSprites.frameRate;
+        if (_animationTimer >= currentFrameRate || forceReset)
         {
             _animationTimer = 0f;
             
@@ -243,11 +309,22 @@ public class PlayerController : MonoBehaviour
             isRunning = Keyboard.current.leftShiftKey.isPressed;
         }
         
+        FacingDirection newFacing = CurrentFacing;
+
         if (moveX != 0)
         {
             Vector3 scale = transform.localScale;
             scale.x = Mathf.Abs(scale.x) * (moveX > 0 ? 1 : -1);
             transform.localScale = scale;
+            newFacing = FacingDirection.Side;
+        }
+        else if (moveY > 0)
+        {
+            newFacing = FacingDirection.Up;
+        }
+        else if (moveY < 0)
+        {
+            newFacing = FacingDirection.Down;
         }
 
         float speedMultiplier = 1f;
@@ -266,10 +343,13 @@ public class PlayerController : MonoBehaviour
         // อัปเดตสถานะการเดิน เพื่อให้ UpdateSpriteAnimation() รู้ว่าต้องใช้ชุดภาพไหน
         bool wasMoving = _isMoving;
         _isMoving = moveDir.sqrMagnitude > 0;
+        bool wasRunning = _isRunning;
+        _isRunning = _isMoving && isRunning; // จะเป็นวิ่งได้ ต้องมีการขยับตัวด้วย
 
-        // ถ้าเพิ่งเริ่มเดิน หรือเพิ่งหยุดเดิน ให้บังคับรีเซ็ตอนิเมชั่นทันที จะได้ไม่หน่วงรอ
-        if (wasMoving != _isMoving)
+        // ถ้าเพิ่งเริ่มเดิน หรือเพิ่งหยุดเดิน เปลี่ยนทิศทาง หรือสลับวิ่ง/เดิน ให้บังคับรีเซ็ตอนิเมชั่นทันที จะได้ไม่หน่วงรอ
+        if (wasMoving != _isMoving || wasRunning != _isRunning || newFacing != CurrentFacing)
         {
+            CurrentFacing = newFacing;
             UpdateSpriteAnimation(true);
         }
     }
@@ -280,6 +360,9 @@ public class PlayerController : MonoBehaviour
         Vector3 scale = transform.localScale;
         scale.x = Mathf.Abs(scale.x) * (faceRight ? 1 : -1);
         transform.localScale = scale;
+        
+        CurrentFacing = FacingDirection.Side;
+        UpdateSpriteAnimation(true);
     }
 
     public void TakeDamage()

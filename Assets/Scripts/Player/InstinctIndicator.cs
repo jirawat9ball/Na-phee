@@ -14,16 +14,27 @@ public class InstinctIndicator : MonoBehaviour
     public float veryCloseDistance = 7f; // ระยะที่จะเริ่มเป็นสีแดง
     public float checkInterval = 0.25f; // ตรวจสอบทุกๆ 0.25 วินาที (เพื่อไม่ให้กินสเปค)
 
-    [Tooltip("ใส่ SpriteRenderer ของ Player ตรงนี้เพื่อเปลี่ยนสีตัวละคร")]
-    public SpriteRenderer playerSprite;
+    [Tooltip("ใส่ SpriteRenderer ของตา Player ตรงนี้เพื่อเปลี่ยนสีตา")]
+    public SpriteRenderer eyeSpriteRenderer;
 
     private float _timer = 0f;
 
     private void Awake()
     {
-        if (playerSprite == null)
+        if (eyeSpriteRenderer == null)
         {
-            playerSprite = GetComponent<SpriteRenderer>();
+            // พยายามดึงจาก PlayerController หากอยู่บน GameObject เดียวกัน
+            PlayerController player = GetComponent<PlayerController>();
+            if (player != null)
+            {
+                eyeSpriteRenderer = player.eyeSpriteRenderer;
+            }
+
+            // ถ้ายังไม่ได้อีก ค่อยดึงจากตัวเอง
+            if (eyeSpriteRenderer == null)
+            {
+                eyeSpriteRenderer = GetComponent<SpriteRenderer>();
+            }
         }
         
         // ตั้งสีเริ่มต้นให้เป็นตอนที่ปลอดภัย
@@ -82,18 +93,18 @@ public class InstinctIndicator : MonoBehaviour
 
     public void UpdateDangerLevel(DangerLevel level)
     {
-        if (playerSprite == null) return;
+        if (eyeSpriteRenderer == null) return;
 
         switch (level)
         {
             case DangerLevel.Safe:
-                playerSprite.color = safeColor;
+                eyeSpriteRenderer.color = safeColor;
                 break;
             case DangerLevel.Close:
-                playerSprite.color = closeColor;
+                eyeSpriteRenderer.color = closeColor;
                 break;
             case DangerLevel.VeryClose:
-                playerSprite.color = veryCloseColor;
+                eyeSpriteRenderer.color = veryCloseColor;
                 break;
         }
     }
